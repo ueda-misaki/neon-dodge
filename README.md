@@ -9,6 +9,13 @@ A mobile-first neon bullet-dodge survival game. Dodge the bullets and skim their
 - You start with three lives. Grazing builds a score multiplier, and a hit resets that multiplier. Twelve grazes charge ten seconds of FEVER, which slows bullets and triples your scoring rate.
 - Bullet patterns change as you survive, reaching the final phase at 90 seconds. After game over, select **再挑戦 / RESTART** to try again. The best score is saved in this browser.
 - Use **消音 / MUTE** to toggle the procedural soundtrack and effects.
+- Use **画面揺れ / SCREEN SHAKE** to toggle the brief shake on hits. It starts enabled and your preference is saved in this browser.
+
+## v1.1
+
+- **渦・VORTEX** starts at 78 seconds. It fires two spiral arms that rotate faster as the phase progresses. VORTEX also joins the final phase's rotation at 90 seconds.
+- Losing the last life slows the arena to 0.35× speed for half a second before the game-over panel appears.
+- Generated title artwork doubles as the social preview. The original is in `asset-originals/`, and Vite copies the optimized JPEG from `public/` into `docs/`.
 
 ## Run locally
 

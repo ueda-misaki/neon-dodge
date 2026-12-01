@@ -18,6 +18,7 @@ const summary = element('summary')
 const action = element<HTMLButtonElement>('action')
 const mute = element<HTMLButtonElement>('mute')
 const pause = element<HTMLButtonElement>('pause')
+const shake = element<HTMLInputElement>('shake')
 const banner = element('banner')
 const score = element('score')
 const graze = element('graze')
@@ -29,11 +30,13 @@ const chargeValue = element('charge-value')
 const sound = new Sound()
 const game = new Game(onGameEvent)
 const storageKey = 'neon-dodge-best'
+const shakeKey = 'neon-dodge-shake'
+const shakeDuration = 160
 const movement = new Set(['arrowleft', 'arrowright', 'arrowup', 'arrowdown', 'a', 'd', 'w', 's'])
 const keys = new Set<string>()
 const number = (value: number) => String(Math.floor(value)).padStart(6, '0')
 
-let state: 'start' | 'playing' | 'paused' | 'over' = 'start'
+let state: 'start' | 'playing' | 'paused' | 'dying' | 'over' = 'start'
 let pointer: number | null = null
 let targetX = game.x
 let targetY = game.y
@@ -41,8 +44,10 @@ let bannerUntil = 0
 let lastFrame = performance.now()
 let best = 0
 let nextHudUpdate = 0
+let shakeUntil = 0
 
 try {
+  shake.checked = localStorage.getItem(shakeKey) !== 'off'
   const stored = Number(localStorage.getItem(storageKey))
   if (Number.isFinite(stored) && stored > 0) best = Math.floor(stored)
 } catch {
@@ -81,12 +86,18 @@ function clearInput() {
 
 function onGameEvent(event: GameEvent) {
   if (event === 'graze' || event === 'hit' || event === 'fever') sound.effect(event)
+  if (event === 'hit') {
+    if (shake.checked) shakeUntil = lastFrame + shakeDuration
+    if (game.lives === 0) {
+      state = 'dying'
+      clearInput()
+      sound.setPlaying(false)
+      pause.disabled = true
+    }
+  }
   if (event === 'phase') showPhase()
   if (event === 'over') {
     state = 'over'
-    clearInput()
-    sound.setPlaying(false)
-    pause.disabled = true
     const result = Math.floor(game.score)
     if (result > best) {
       best = result
@@ -109,6 +120,8 @@ function play() {
   }
   clearInput()
   state = 'playing'
+  shakeUntil = 0
+  panel.classList.remove('title-panel')
   panel.hidden = true
   pause.disabled = false
   buttonLabel(pause, '休止', 'PAUSE')
@@ -139,6 +152,14 @@ mute.addEventListener('click', () => {
   sound.setMuted(!sound.muted)
   mute.setAttribute('aria-pressed', String(sound.muted))
   if (!sound.muted) sound.unlock()
+})
+shake.addEventListener('change', () => {
+  if (!shake.checked) shakeUntil = 0
+  try {
+    localStorage.setItem(shakeKey, shake.checked ? 'on' : 'off')
+  } catch {
+    // Keep the setting for this page session.
+  }
 })
 document.addEventListener('visibilitychange', () => {
   if (document.hidden && state === 'playing') togglePause()
@@ -215,6 +236,13 @@ function draw() {
   const fever = game.fever > 0
   ctx.fillStyle = fever ? '#1c0a27' : '#080813'
   ctx.fillRect(0, 0, WIDTH, HEIGHT)
+  ctx.save()
+  const remaining = Math.max(0, shakeUntil - lastFrame)
+  if (remaining > 0) {
+    const amplitude = 3 * remaining / shakeDuration
+    const elapsed = shakeDuration - remaining
+    ctx.translate(amplitude * Math.sin(elapsed * 0.11), amplitude * Math.sin(elapsed * 0.17))
+  }
   ctx.strokeStyle = fever ? '#452052' : '#18172d'
   ctx.lineWidth = 0.65
   ctx.beginPath()
@@ -259,6 +287,7 @@ function draw() {
     }
     ctx.globalAlpha = 1
   }
+  ctx.restore()
   if (game.flash > 0) {
     ctx.fillStyle = `rgba(255, 59, 111, ${game.flash * 1.2})`
     ctx.fillRect(0, 0, WIDTH, HEIGHT)
@@ -282,7 +311,8 @@ function updateHud() {
 }
 
 function frame(now: number) {
-  const dt = Math.max(0, Math.min(0.05, (now - lastFrame) / 1000))
+  const elapsed = Math.max(0, (now - lastFrame) / 1000)
+  const dt = Math.min(0.05, elapsed)
   lastFrame = now
   if (state === 'playing') {
     if (pointer === null && keys.size) {
@@ -298,6 +328,9 @@ function frame(now: number) {
       updateHud()
       nextHudUpdate = now + 100
     }
+    draw()
+  } else if (state === 'dying') {
+    game.step(elapsed)
     draw()
   }
   requestAnimationFrame(frame)

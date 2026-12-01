@@ -4,12 +4,15 @@ export const CORE = 4
 export const BULLET_CAP = 240
 export const FEVER_GRAZES = 12
 const GRAZE_RADIUS = 25
+const DEATH_DURATION = 0.5
+const DEATH_SPEED = 0.35
 
 export const phases = [
   { start: 0, ja: '光雨', en: 'RAIN', color: '#ff63ab', interval: 0.40 },
   { start: 22, ja: '螺旋', en: 'SPIRAL', color: '#b39aff', interval: 0.24 },
   { start: 45, ja: '扇波', en: 'FAN WAVE', color: '#5fe9fa', interval: 0.63 },
   { start: 68, ja: '交差', en: 'CROSS', color: '#ff987d', interval: 0.43 },
+  { start: 78, ja: '渦', en: 'VORTEX', color: '#dc83ff', interval: 0.10 },
   { start: 90, ja: '極光', en: 'OVERTURE', color: '#ffc17e', interval: 0.31 },
 ]
 
@@ -42,6 +45,7 @@ export class Game {
   phaseIndex = 0
   private cooldown = 0.45
   private volley = 0
+  private deathElapsed = 0
 
   constructor(private emit: (event: GameEvent) => void) {}
 
@@ -57,6 +61,7 @@ export class Game {
     this.invincible = this.flash = this.grazePulse = this.phaseIndex = this.volley = 0
     this.lives = 3
     this.cooldown = 0.45
+    this.deathElapsed = 0
   }
 
   private spawn(x: number, y: number, angle: number, speed: number, radius = 4) {
@@ -82,7 +87,8 @@ export class Game {
   private pattern(difficulty: number) {
     const speed = 104 + 78 * difficulty
     const down = Math.PI / 2
-    const pattern = this.phaseIndex < 4 ? this.phaseIndex : Math.floor(this.volley / 12) % 4
+    const overture = this.phaseIndex === phases.length - 1
+    const pattern = overture ? Math.floor(this.volley / 12) % this.phaseIndex : this.phaseIndex
     const wave = Math.sin(this.volley * 0.39)
 
     switch (pattern) {
@@ -112,6 +118,14 @@ export class Game {
         }
         break
       }
+      case 4: {
+        const turn = overture ? this.volley % 12 : this.volley
+        const angle = turn * (0.16 + 0.0006 * turn)
+        for (let arm = 0; arm < 2; arm++) {
+          this.spawn(WIDTH / 2, HEIGHT * 0.32, angle + arm * Math.PI, speed)
+        }
+        break
+      }
     }
     this.volley++
   }
@@ -133,7 +147,24 @@ export class Game {
   }
 
   step(dt: number, targetX = this.x, targetY = this.y) {
-    if (this.lives === 0) return
+    if (this.lives === 0) {
+      if (this.deathElapsed >= DEATH_DURATION) return
+      const elapsed = Math.min(dt, DEATH_DURATION - this.deathElapsed)
+      const slowed = elapsed * DEATH_SPEED
+      this.deathElapsed += elapsed
+      this.flash = Math.max(0, this.flash - slowed)
+      const bulletTime = slowed - Math.min(slowed, this.fever) * 0.24
+      this.fever = Math.max(0, this.fever - slowed)
+      for (const bullet of this.bullets) {
+        bullet.x += bullet.vx * bulletTime
+        bullet.y += bullet.vy * bulletTime
+      }
+      if (DEATH_DURATION - this.deathElapsed < 1e-9) {
+        this.deathElapsed = DEATH_DURATION
+        this.emit('over')
+      }
+      return
+    }
     const previousX = this.x
     const previousY = this.y
     this.x = clamp(targetX, 11, WIDTH - 11)
@@ -220,7 +251,6 @@ export class Game {
       if (bullet.removed || bullet.x < -35 || bullet.x > WIDTH + 35 ||
         bullet.y < -35 || bullet.y > HEIGHT + 35) this.recycle(i)
     }
-    if (this.lives === 0) this.emit('over')
   }
 }
 

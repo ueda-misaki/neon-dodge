@@ -110,6 +110,9 @@ canvas {
   padding: 1rem;
   background: #080812ac;
 }
+.title-panel {
+  background: linear-gradient(#080812ab, #080812d9), url('/neon-dodge-og.jpg') center / cover;
+}
 .card {
   max-width: 100%;
   padding: 1.35rem 1.1rem;
@@ -145,6 +148,13 @@ canvas {
 }
 #charge-value { min-width: 5.2rem; text-align: right; font-family: var(--mono); }
 footer { margin-top: 0.45rem; color: var(--muted); font-size: 0.875rem; }
+.shake-setting {
+  display: flex;
+  align-items: center;
+  gap: 0.35rem;
+  min-height: 1.75rem;
+}
+.shake-setting input { accent-color: var(--cyan); }
 
 @media (orientation: landscape) and (max-height: 36rem) {
   .cabinet {

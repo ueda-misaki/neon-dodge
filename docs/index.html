@@ -5,9 +5,16 @@
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <meta name="theme-color" content="#080812">
   <meta name="description" content="光弾をかわし、かすめてスコアを伸ばすネオン弾幕ゲーム。">
+  <meta property="og:title" content="霓弾 NEON DODGE">
+  <meta property="og:description" content="光弾をかわし、かすめてスコアを伸ばすネオン弾幕ゲーム。">
+  <meta property="og:image" content="./neon-dodge-og.jpg">
+  <meta property="og:image:width" content="1200">
+  <meta property="og:image:height" content="630">
+  <meta name="twitter:card" content="summary_large_image">
+  <meta name="twitter:image" content="./neon-dodge-og.jpg">
   <title>霓弾 NEON DODGE</title>
-  <script type="module" crossorigin src="./assets/index-B0HBLHsf.js"></script>
-  <link rel="stylesheet" crossorigin href="./assets/index-ACLZyGt5.css">
+  <script type="module" crossorigin src="./assets/index-DKPbjlkY.js"></script>
+  <link rel="stylesheet" crossorigin href="./assets/index-BMv9qeDc.css">
 </head>
 <body>
   <main class="cabinet">
@@ -27,7 +34,7 @@
       <canvas id="field" width="360" height="500" aria-label="弾幕フィールド"></canvas>
       <div class="stage-status"><span id="phase">光雨 · RAIN</span><span id="time">0:00</span></div>
       <div id="banner" class="banner" hidden><strong></strong><small lang="en"></small></div>
-      <section id="panel" class="panel" aria-labelledby="panel-title">
+      <section id="panel" class="panel title-panel" aria-labelledby="panel-title">
         <div class="card">
           <h2 id="panel-title" tabindex="-1">霓弾</h2>
           <p id="subtitle" lang="en">NEON DODGE</p>
@@ -45,7 +52,13 @@
       <progress id="charge" max="12" value="0"></progress>
       <span id="charge-value">0 / 12</span>
     </div>
-    <footer>ドラッグ・矢印・WASD で移動 <small lang="en">DRAG / ARROWS / WASD · P TO PAUSE</small></footer>
+    <footer>
+      ドラッグ・矢印・WASD で移動 <small lang="en">DRAG / ARROWS / WASD · P TO PAUSE</small>
+      <label class="shake-setting">
+        <input id="shake" type="checkbox" checked>
+        画面揺れ <small lang="en">SCREEN SHAKE</small>
+      </label>
+    </footer>
   </main>
   <script>
     (() => {
