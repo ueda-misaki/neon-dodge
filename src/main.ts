@@ -40,6 +40,7 @@ let targetY = game.y
 let bannerUntil = 0
 let lastFrame = performance.now()
 let best = 0
+let nextHudUpdate = 0
 
 try {
   const stored = Number(localStorage.getItem(storageKey))
@@ -114,6 +115,8 @@ function play() {
   sound.unlock()
   sound.setPlaying(true)
   lastFrame = performance.now()
+  updateHud()
+  nextHudUpdate = lastFrame + 100
   if (document.activeElement instanceof HTMLElement) document.activeElement.blur()
 }
 
@@ -126,6 +129,7 @@ function togglePause() {
     sound.setPlaying(false)
     buttonLabel(pause, '再開', 'RESUME')
     showPanel('休止中', 'PAUSED', '準備ができたら再開。', '再開', 'RESUME')
+    updateHud()
   }
 }
 
@@ -153,8 +157,11 @@ window.addEventListener('keyup', (event) => keys.delete(event.key.toLowerCase())
 function aim(event: PointerEvent) {
   const rect = canvas.getBoundingClientRect()
   targetX = (event.clientX - rect.left) * WIDTH / rect.width
-  const offset = event.pointerType === 'mouse' ? 0 : 44
-  targetY = (event.clientY - rect.top - offset) * HEIGHT / rect.height
+  const y = event.clientY - rect.top
+  const fadeDistance = Math.min(88, rect.height / 2)
+  const offset = event.pointerType === 'mouse' ? 0 :
+    Math.max(0, Math.min(44, (rect.height - y) * Math.min(44 / fadeDistance, 1)))
+  targetY = (y - offset) * HEIGHT / rect.height
 }
 
 canvas.addEventListener('pointerdown', (event) => {
@@ -176,12 +183,26 @@ canvas.addEventListener('lostpointercapture', releasePointer)
 function resize() {
   const rect = canvas.getBoundingClientRect()
   const density = Math.min(window.devicePixelRatio || 1, 2)
-  canvas.width = Math.max(1, Math.round(rect.width * density))
-  canvas.height = Math.max(1, Math.round(rect.height * density))
-  ctx.setTransform(canvas.width / WIDTH, 0, 0, canvas.height / HEIGHT, 0, 0)
+  const width = Math.max(1, Math.round(rect.width * density))
+  const height = Math.max(1, Math.round(rect.height * density))
+  if (canvas.width === width && canvas.height === height) return false
+  canvas.width = width
+  canvas.height = height
+  ctx.setTransform(width / WIDTH, 0, 0, height / HEIGHT, 0, 0)
+  draw()
+  return true
 }
+
+function watchDensity() {
+  const query = window.matchMedia(`(resolution: ${window.devicePixelRatio || 1}dppx)`)
+  query.addEventListener('change', () => {
+    watchDensity()
+    resize()
+  }, { once: true })
+}
+
 new ResizeObserver(resize).observe(canvas)
-resize()
+watchDensity()
 
 function dot(x: number, y: number, radius: number, fill: string) {
   ctx.fillStyle = fill
@@ -273,13 +294,16 @@ function frame(now: number) {
     }
     game.step(dt, targetX, targetY)
     if (state === 'playing') sound.update(game.fever > 0)
-    updateHud()
+    if (now >= nextHudUpdate || state !== 'playing') {
+      updateHud()
+      nextHudUpdate = now + 100
+    }
+    draw()
   }
-  draw()
   requestAnimationFrame(frame)
 }
 
-draw()
+if (!resize()) draw()
 action.disabled = false
 window.dispatchEvent(new Event('neon-ready'))
 requestAnimationFrame(frame)

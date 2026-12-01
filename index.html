@@ -53,7 +53,10 @@
       };
       // Vite rewrites the entry import below. This watchdog also covers a failed module fetch.
       const timeout = setTimeout(() => fail('ゲームを読み込めませんでした。'), 5000);
-      window.addEventListener('neon-ready', () => clearTimeout(timeout), { once: true });
+      window.addEventListener('neon-ready', () => {
+        clearTimeout(timeout);
+        document.getElementById('boot-error').hidden = true;
+      }, { once: true });
       window.addEventListener('error', (event) => {
         clearTimeout(timeout);
         fail(event.message || 'ゲームを読み込めませんでした。');

@@ -6,8 +6,8 @@
   <meta name="theme-color" content="#080812">
   <meta name="description" content="光弾をかわし、かすめてスコアを伸ばすネオン弾幕ゲーム。">
   <title>霓弾 NEON DODGE</title>
-  <script type="module" crossorigin src="./assets/index-BQqVY01I.js"></script>
-  <link rel="stylesheet" crossorigin href="./assets/index-ORQFrpbN.css">
+  <script type="module" crossorigin src="./assets/index-B0HBLHsf.js"></script>
+  <link rel="stylesheet" crossorigin href="./assets/index-ACLZyGt5.css">
 </head>
 <body>
   <main class="cabinet">
@@ -55,7 +55,10 @@
       };
       // Vite rewrites the entry import below. This watchdog also covers a failed module fetch.
       const timeout = setTimeout(() => fail('ゲームを読み込めませんでした。'), 5000);
-      window.addEventListener('neon-ready', () => clearTimeout(timeout), { once: true });
+      window.addEventListener('neon-ready', () => {
+        clearTimeout(timeout);
+        document.getElementById('boot-error').hidden = true;
+      }, { once: true });
       window.addEventListener('error', (event) => {
         clearTimeout(timeout);
         fail(event.message || 'ゲームを読み込めませんでした。');

@@ -145,3 +145,25 @@ canvas {
 }
 #charge-value { min-width: 5.2rem; text-align: right; font-family: var(--mono); }
 footer { margin-top: 0.45rem; color: var(--muted); font-size: 0.875rem; }
+
+@media (orientation: landscape) and (max-height: 36rem) {
+  .cabinet {
+    --board-width: min(48vw, calc((100svh - 0.75rem - max(0.75rem, env(safe-area-inset-bottom)) - 2px) * 0.72 + 2px));
+    width: max-content;
+    max-width: 100%;
+    display: grid;
+    column-gap: 1rem;
+    grid-template-columns: var(--board-width) minmax(0, 16rem);
+    grid-template-areas: 'arena top' 'arena hud' 'arena fever' 'arena help';
+    align-content: center;
+  }
+  .top { grid-area: top; }
+  .hud { grid-area: hud; }
+  .arena { grid-area: arena; align-self: start; }
+  .fever-row { grid-area: fever; }
+  footer { grid-area: help; }
+  .panel { padding: 0.5rem; overflow: auto; }
+  .card { padding: 0.65rem; }
+  .card h2 { font-size: clamp(1.5rem, 8vh, 2.5rem); }
+  #summary { margin: 0.5rem 0; }
+}

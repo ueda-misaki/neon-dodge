@@ -15,7 +15,7 @@ export const phases = [
 
 type Bullet = {
   x: number; y: number; vx: number; vy: number; radius: number; color: string
-  near: boolean; spent: boolean
+  touching: boolean; spent: boolean; removed: boolean
 }
 export type GameEvent = 'graze' | 'hit' | 'fever' | 'phase' | 'over'
 export const clamp = (value: number, min: number, max: number) =>
@@ -24,7 +24,7 @@ export const clamp = (value: number, min: number, max: number) =>
 export class Game {
   readonly bullets: Bullet[] = []
   readonly pool = Array.from({ length: BULLET_CAP }, (): Bullet => ({
-    x: 0, y: 0, vx: 0, vy: 0, radius: 0, color: '', near: false, spent: false,
+    x: 0, y: 0, vx: 0, vy: 0, radius: 0, color: '', touching: false, spent: false, removed: false,
   }))
 
   x = WIDTH / 2
@@ -68,7 +68,7 @@ export class Game {
     bullet.vy = Math.sin(angle) * speed
     bullet.radius = radius
     bullet.color = this.phase.color
-    bullet.near = bullet.spent = false
+    bullet.touching = bullet.spent = bullet.removed = false
     this.bullets.push(bullet)
   }
 
@@ -116,17 +116,20 @@ export class Game {
     this.volley++
   }
 
-  private graze() {
+  private graze(at: number, feverUntil: number) {
+    const inFever = at < feverUntil
     this.grazes++
     this.chain++
-    this.score += 35 * this.multiplier * this.feverBonus
+    this.score += 35 * this.multiplier * (inFever ? 3 : 1)
     this.grazePulse = 0.24
     this.emit('graze')
-    if (this.fever === 0 && ++this.charge === FEVER_GRAZES) {
+    if (!inFever && ++this.charge === FEVER_GRAZES) {
       this.charge = 0
       this.fever = 10
       this.emit('fever')
+      return at + 10
     }
+    return feverUntil
   }
 
   step(dt: number, targetX = this.x, targetY = this.y) {
@@ -136,7 +139,8 @@ export class Game {
     this.x = clamp(targetX, 11, WIDTH - 11)
     this.y = clamp(targetY, 14, HEIGHT - 14)
     this.time += dt
-    this.invincible = Math.max(0, this.invincible - dt)
+    let invincibleUntil = this.invincible
+    let feverUntil = this.fever
     this.flash = Math.max(0, this.flash - dt)
     this.grazePulse = Math.max(0, this.grazePulse - dt)
     const feverTime = Math.min(dt, this.fever)
@@ -156,50 +160,78 @@ export class Game {
       this.cooldown += this.phase.interval / (1 + 0.30 * difficulty)
     }
 
-    const travelTime = dt - 0.24 * feverTime
+    const contacts: { bullet: Bullet; at: number; hit: boolean }[] = []
+    const sweep = (from: number, to: number, speed: number) => {
+      const startFraction = dt ? from / dt : 0
+      const endFraction = dt ? to / dt : 1
+      const shipDx = this.x - previousX
+      const shipDy = this.y - previousY
+      const travelTime = (to - from) * speed
+
+      for (const bullet of this.bullets) {
+        const x = bullet.x - previousX - shipDx * startFraction
+        const y = bullet.y - previousY - shipDy * startFraction
+        const dx = bullet.vx * travelTime - shipDx * (endFraction - startFraction)
+        const dy = bullet.vy * travelTime - shipDy * (endFraction - startFraction)
+        bullet.x += bullet.vx * travelTime
+        bullet.y += bullet.vy * travelTime
+
+        const coreSquared = (CORE + bullet.radius) ** 2
+        const endSquared = (x + dx) ** 2 + (y + dy) ** 2
+        if (!bullet.touching) {
+          const entry = crossing(x, y, dx, dy, coreSquared, false)
+          if (entry !== undefined) contacts.push({ bullet, at: from + entry * (to - from), hit: true })
+        }
+        bullet.touching = endSquared <= coreSquared
+
+        const grazeSquared = (GRAZE_RADIUS + bullet.radius) ** 2
+        if (!bullet.spent && endSquared > grazeSquared) {
+          const exit = crossing(x, y, dx, dy, grazeSquared, true)
+          if (exit !== undefined) contacts.push({ bullet, at: from + exit * (to - from), hit: false })
+        }
+      }
+    }
+    if (feverTime > 0) sweep(0, feverTime, 0.76)
+    if (feverTime < dt || dt === 0) sweep(feverTime, dt, 1)
+
+    // A hit wins ties, so simultaneous contacts cannot award a graze after damage.
+    contacts.sort((a, b) => a.at - b.at || Number(b.hit) - Number(a.hit))
+    for (const { bullet, at, hit } of contacts) {
+      if (bullet.removed) continue
+      if (hit) {
+        bullet.spent = true
+        if (at < invincibleUntil) continue
+        bullet.removed = true
+        this.lives--
+        this.chain = 0
+        invincibleUntil = at + 1.4
+        this.flash = 0.25
+        this.emit('hit')
+        if (this.lives === 0) break
+      } else if (!bullet.spent && at >= invincibleUntil) {
+        bullet.spent = true
+        feverUntil = this.graze(at, feverUntil)
+      }
+    }
+    this.invincible = Math.max(0, invincibleUntil - dt)
+    this.fever = Math.max(0, feverUntil - dt)
     for (let i = this.bullets.length - 1; i >= 0; i--) {
       const bullet = this.bullets[i]
-      const startX = bullet.x - previousX
-      const startY = bullet.y - previousY
-      bullet.x += bullet.vx * travelTime
-      bullet.y += bullet.vy * travelTime
-      const endX = bullet.x - this.x
-      const endY = bullet.y - this.y
-      const dx = endX - startX
-      const dy = endY - startY
-      const lengthSquared = dx * dx + dy * dy
-      // Check the closest point along relative motion to catch fast drags and shots.
-      const closest = lengthSquared ? clamp(-(startX * dx + startY * dy) / lengthSquared, 0, 1) : 0
-      const distanceSquared = (startX + dx * closest) ** 2 + (startY + dy * closest) ** 2
-      if (distanceSquared <= (CORE + bullet.radius) ** 2) {
-        bullet.spent = true
-        if (this.invincible === 0) {
-          this.recycle(i)
-          this.lives--
-          this.chain = 0
-          this.invincible = 1.4
-          this.flash = 0.25
-          this.emit('hit')
-          if (this.lives === 0) {
-            this.emit('over')
-            return
-          }
-          continue
-        }
-      }
-
-      const outside = bullet.x < -35 || bullet.x > WIDTH + 35 ||
-        bullet.y < -35 || bullet.y > HEIGHT + 35
-      if (!bullet.spent && this.invincible === 0) {
-        bullet.near ||= distanceSquared <= (GRAZE_RADIUS + bullet.radius) ** 2
-        if (bullet.near && (outside || endX ** 2 + endY ** 2 > (GRAZE_RADIUS + bullet.radius) ** 2)) {
-          bullet.spent = true
-          this.graze()
-        }
-      } else {
-        bullet.near = false
-      }
-      if (outside) this.recycle(i)
+      if (bullet.removed || bullet.x < -35 || bullet.x > WIDTH + 35 ||
+        bullet.y < -35 || bullet.y > HEIGHT + 35) this.recycle(i)
     }
+    if (this.lives === 0) this.emit('over')
   }
+}
+
+function crossing(x: number, y: number, dx: number, dy: number, radiusSquared: number, exiting: boolean) {
+  const distance = x * x + y * y - radiusSquared
+  if (!exiting && distance <= 0) return 0
+  const length = dx * dx + dy * dy
+  if (length === 0) return
+  const projection = x * dx + y * dy
+  const discriminant = projection * projection - length * distance
+  if (discriminant < 0) return
+  const fraction = (-projection + (exiting ? 1 : -1) * Math.sqrt(discriminant)) / length
+  if (fraction >= 0 && fraction <= 1) return fraction
 }
