@@ -1,0 +1,285 @@
+import './style.css'
+import { Sound } from './audio'
+import { Game, WIDTH, HEIGHT, CORE, FEVER_GRAZES, type GameEvent } from './game'
+
+function element<T extends HTMLElement>(id: string) {
+  return document.getElementById(id) as T
+}
+
+const canvas = element<HTMLCanvasElement>('field')
+const context = canvas.getContext('2d', { alpha: false })
+if (!context) throw new Error('Canvas 2D を初期化できませんでした。')
+const ctx = context
+const arena = element('arena')
+const panel = element('panel')
+const title = element('panel-title')
+const subtitle = element('subtitle')
+const summary = element('summary')
+const action = element<HTMLButtonElement>('action')
+const mute = element<HTMLButtonElement>('mute')
+const pause = element<HTMLButtonElement>('pause')
+const banner = element('banner')
+const score = element('score')
+const graze = element('graze')
+const lives = element('lives')
+const phase = element('phase')
+const time = element('time')
+const charge = element<HTMLProgressElement>('charge')
+const chargeValue = element('charge-value')
+const sound = new Sound()
+const game = new Game(onGameEvent)
+const storageKey = 'neon-dodge-best'
+const movement = new Set(['arrowleft', 'arrowright', 'arrowup', 'arrowdown', 'a', 'd', 'w', 's'])
+const keys = new Set<string>()
+const number = (value: number) => String(Math.floor(value)).padStart(6, '0')
+
+let state: 'start' | 'playing' | 'paused' | 'over' = 'start'
+let pointer: number | null = null
+let targetX = game.x
+let targetY = game.y
+let bannerUntil = 0
+let lastFrame = performance.now()
+let best = 0
+
+try {
+  const stored = Number(localStorage.getItem(storageKey))
+  if (Number.isFinite(stored) && stored > 0) best = Math.floor(stored)
+} catch {
+  // Storage can be unavailable in private or restricted contexts.
+}
+
+function buttonLabel(button: HTMLButtonElement, ja: string, en: string) {
+  const translation = document.createElement('small')
+  translation.lang = 'en'
+  translation.textContent = en
+  button.replaceChildren(ja, translation)
+}
+
+function showPanel(ja: string, en: string, detail: string, buttonJa: string, buttonEn: string) {
+  title.textContent = ja
+  subtitle.textContent = en
+  summary.textContent = detail
+  buttonLabel(action, buttonJa, buttonEn)
+  panel.hidden = false
+  title.focus({ preventScroll: true })
+}
+
+function showPhase() {
+  banner.querySelector('strong')!.textContent = game.phase.ja
+  banner.querySelector('small')!.textContent = game.phase.en
+  bannerUntil = game.time + 1.65
+}
+
+function clearInput() {
+  keys.clear()
+  if (pointer !== null && canvas.hasPointerCapture(pointer)) canvas.releasePointerCapture(pointer)
+  pointer = null
+  targetX = game.x
+  targetY = game.y
+}
+
+function onGameEvent(event: GameEvent) {
+  if (event === 'graze' || event === 'hit' || event === 'fever') sound.effect(event)
+  if (event === 'phase') showPhase()
+  if (event === 'over') {
+    state = 'over'
+    clearInput()
+    sound.setPlaying(false)
+    pause.disabled = true
+    const result = Math.floor(game.score)
+    if (result > best) {
+      best = result
+      try {
+        localStorage.setItem(storageKey, String(best))
+      } catch {
+        // Keep the record in memory for this page session.
+      }
+    }
+    showPanel('終了', 'GAME OVER', `得点 ${number(result)} · 最高 ${number(best)}`, '再挑戦', 'RESTART')
+  }
+}
+
+function play() {
+  if (document.hidden) return
+  if (state !== 'paused') {
+    game.reset()
+    sound.reset()
+    showPhase()
+  }
+  clearInput()
+  state = 'playing'
+  panel.hidden = true
+  pause.disabled = false
+  buttonLabel(pause, '休止', 'PAUSE')
+  sound.unlock()
+  sound.setPlaying(true)
+  lastFrame = performance.now()
+  if (document.activeElement instanceof HTMLElement) document.activeElement.blur()
+}
+
+function togglePause() {
+  if (state === 'paused') {
+    play()
+  } else if (state === 'playing') {
+    state = 'paused'
+    clearInput()
+    sound.setPlaying(false)
+    buttonLabel(pause, '再開', 'RESUME')
+    showPanel('休止中', 'PAUSED', '準備ができたら再開。', '再開', 'RESUME')
+  }
+}
+
+action.addEventListener('click', play)
+pause.addEventListener('click', togglePause)
+mute.addEventListener('click', () => {
+  sound.setMuted(!sound.muted)
+  mute.setAttribute('aria-pressed', String(sound.muted))
+  if (!sound.muted) sound.unlock()
+})
+document.addEventListener('visibilitychange', () => {
+  if (document.hidden && state === 'playing') togglePause()
+})
+window.addEventListener('blur', clearInput)
+window.addEventListener('keydown', (event) => {
+  const key = event.key.toLowerCase()
+  if (key === 'p' && !event.repeat) togglePause()
+  if (state === 'playing' && movement.has(key)) {
+    event.preventDefault()
+    keys.add(key)
+  }
+})
+window.addEventListener('keyup', (event) => keys.delete(event.key.toLowerCase()))
+
+function aim(event: PointerEvent) {
+  const rect = canvas.getBoundingClientRect()
+  targetX = (event.clientX - rect.left) * WIDTH / rect.width
+  const offset = event.pointerType === 'mouse' ? 0 : 44
+  targetY = (event.clientY - rect.top - offset) * HEIGHT / rect.height
+}
+
+canvas.addEventListener('pointerdown', (event) => {
+  if (state !== 'playing' || pointer !== null || event.button !== 0) return
+  pointer = event.pointerId
+  canvas.setPointerCapture(pointer)
+  aim(event)
+})
+canvas.addEventListener('pointermove', (event) => {
+  if (pointer === event.pointerId) aim(event)
+})
+function releasePointer(event: PointerEvent) {
+  if (pointer === event.pointerId) pointer = null
+}
+canvas.addEventListener('pointerup', releasePointer)
+canvas.addEventListener('pointercancel', releasePointer)
+canvas.addEventListener('lostpointercapture', releasePointer)
+
+function resize() {
+  const rect = canvas.getBoundingClientRect()
+  const density = Math.min(window.devicePixelRatio || 1, 2)
+  canvas.width = Math.max(1, Math.round(rect.width * density))
+  canvas.height = Math.max(1, Math.round(rect.height * density))
+  ctx.setTransform(canvas.width / WIDTH, 0, 0, canvas.height / HEIGHT, 0, 0)
+}
+new ResizeObserver(resize).observe(canvas)
+resize()
+
+function dot(x: number, y: number, radius: number, fill: string) {
+  ctx.fillStyle = fill
+  ctx.beginPath()
+  ctx.arc(x, y, radius, 0, 2 * Math.PI)
+  ctx.fill()
+}
+
+function draw() {
+  const fever = game.fever > 0
+  ctx.fillStyle = fever ? '#1c0a27' : '#080813'
+  ctx.fillRect(0, 0, WIDTH, HEIGHT)
+  ctx.strokeStyle = fever ? '#452052' : '#18172d'
+  ctx.lineWidth = 0.65
+  ctx.beginPath()
+  for (let x = 0; x <= WIDTH; x += 24) {
+    ctx.moveTo(x, 0)
+    ctx.lineTo(x, HEIGHT)
+  }
+  for (let y = (game.time * 18) % 24; y < HEIGHT; y += 24) {
+    ctx.moveTo(0, y)
+    ctx.lineTo(WIDTH, y)
+  }
+  ctx.stroke()
+
+  for (const bullet of game.bullets) {
+    ctx.globalAlpha = 0.21
+    dot(bullet.x, bullet.y, bullet.radius + 3, bullet.color)
+    ctx.globalAlpha = 1
+    dot(bullet.x, bullet.y, bullet.radius, bullet.color)
+    dot(bullet.x, bullet.y, bullet.radius * 0.42, '#fff1fb')
+  }
+  if (game.lives > 0) {
+    const color = fever ? '#f89aff' : '#61f6ec'
+    ctx.globalAlpha = game.invincible > 0 && Math.floor(game.invincible * 14) % 2 ? 0.4 : 1
+    ctx.strokeStyle = color
+    ctx.lineWidth = 1.4
+    ctx.beginPath()
+    ctx.moveTo(game.x, game.y - 13)
+    ctx.lineTo(game.x + 10, game.y + 9)
+    ctx.lineTo(game.x, game.y + 6)
+    ctx.lineTo(game.x - 10, game.y + 9)
+    ctx.closePath()
+    ctx.stroke()
+    ctx.shadowColor = color
+    ctx.shadowBlur = 9
+    dot(game.x, game.y, CORE, '#f0fffc')
+    ctx.shadowBlur = 0
+    if (game.grazePulse > 0) {
+      ctx.globalAlpha = game.grazePulse * 2
+      ctx.beginPath()
+      ctx.arc(game.x, game.y, 27 - game.grazePulse * 55, 0, 2 * Math.PI)
+      ctx.stroke()
+    }
+    ctx.globalAlpha = 1
+  }
+  if (game.flash > 0) {
+    ctx.fillStyle = `rgba(255, 59, 111, ${game.flash * 1.2})`
+    ctx.fillRect(0, 0, WIDTH, HEIGHT)
+  }
+}
+
+function updateHud() {
+  score.textContent = number(game.score)
+  graze.textContent = `${game.grazes} ×${game.multiplier}`
+  lives.textContent = '●'.repeat(game.lives) + '○'.repeat(3 - game.lives)
+  lives.setAttribute('aria-label', `残り ${game.lives}`)
+  phase.textContent = `${game.phase.ja} · ${game.phase.en}`
+  const seconds = Math.floor(game.time)
+  time.textContent = `${Math.floor(seconds / 60)}:${String(seconds % 60).padStart(2, '0')}`
+  const fever = game.fever > 0
+  charge.max = fever ? 10 : FEVER_GRAZES
+  charge.value = fever ? game.fever : game.charge
+  chargeValue.textContent = fever ? `×3 · ${game.fever.toFixed(1)}s` : `${game.charge} / ${FEVER_GRAZES}`
+  arena.classList.toggle('fever', fever)
+  banner.hidden = state !== 'playing' || game.time >= bannerUntil
+}
+
+function frame(now: number) {
+  const dt = Math.max(0, Math.min(0.05, (now - lastFrame) / 1000))
+  lastFrame = now
+  if (state === 'playing') {
+    if (pointer === null && keys.size) {
+      const dx = Number(keys.has('arrowright') || keys.has('d')) - Number(keys.has('arrowleft') || keys.has('a'))
+      const dy = Number(keys.has('arrowdown') || keys.has('s')) - Number(keys.has('arrowup') || keys.has('w'))
+      const distance = 260 * dt / (Math.hypot(dx, dy) || 1)
+      targetX = game.x + dx * distance
+      targetY = game.y + dy * distance
+    }
+    game.step(dt, targetX, targetY)
+    if (state === 'playing') sound.update(game.fever > 0)
+    updateHud()
+  }
+  draw()
+  requestAnimationFrame(frame)
+}
+
+draw()
+action.disabled = false
+window.dispatchEvent(new Event('neon-ready'))
+requestAnimationFrame(frame)
