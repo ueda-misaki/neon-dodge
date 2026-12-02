@@ -197,9 +197,18 @@ footer { margin-top: 0.45rem; color: var(--muted); font-size: 0.875rem; }
 }
 .shake-setting input { accent-color: var(--rose); }
 
+@media (orientation: portrait) and (max-height: 560px) {
+  .arena {
+    /* Reserve space for the header, HUD, fever gauge, and footer. */
+    width: min(100%, calc((100svh - 18rem - max(0.75rem, env(safe-area-inset-bottom)) - 4px) * 0.72 + 4px));
+    margin-inline: auto;
+  }
+  #action { min-width: min(8rem, 100%); }
+}
+
 @media (orientation: landscape) and (max-height: 36rem) {
   .cabinet {
-    --board-width: min(48vw, calc((100svh - 0.75rem - max(0.75rem, env(safe-area-inset-bottom)) - 2px) * 0.72 + 2px));
+    --board-width: min(48vw, calc((100svh - 0.75rem - max(0.75rem, env(safe-area-inset-bottom)) - 4px) * 0.72 + 4px));
     width: max-content;
     max-width: 100%;
     display: grid;
@@ -213,6 +222,10 @@ footer { margin-top: 0.45rem; color: var(--muted); font-size: 0.875rem; }
   .arena { grid-area: arena; align-self: start; }
   .fever-row { grid-area: fever; }
   footer { grid-area: help; }
+}
+
+@media (max-height: 560px), (orientation: landscape) and (max-height: 36rem) {
+  body { min-height: 100svh; }
   .panel { padding: 0.5rem; overflow: auto; }
   .card { padding: 0.65rem; }
   .mascot { width: 3.5rem; height: 3.5rem; }

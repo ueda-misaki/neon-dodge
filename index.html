@@ -29,7 +29,7 @@
       <div>残機<strong id="lives">●●●</strong></div>
     </section>
     <div id="arena" class="arena">
-      <canvas id="field" width="360" height="500" aria-label="弾幕フィールド"></canvas>
+      <canvas id="field" width="360" height="500" tabindex="-1" aria-label="弾幕フィールド" aria-describedby="field-controls"></canvas>
       <div class="stage-status"><span id="phase">光雨 · RAIN</span><span id="time">0:00</span></div>
       <div id="banner" class="banner" hidden><strong></strong><small lang="en"></small></div>
       <section id="panel" class="panel" aria-labelledby="panel-title">
@@ -53,7 +53,7 @@
     </div>
     <footer>
       <p id="reaction" class="reaction" role="status"></p>
-      ドラッグ・矢印・WASD で移動 · P で休止
+      <span id="field-controls">ドラッグ・矢印・WASD で移動 · P で休止</span>
       <fieldset class="settings">
         <legend>設定</legend>
         <label for="skin">自機</label>

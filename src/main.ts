@@ -177,7 +177,7 @@ function play() {
   lastFrame = performance.now()
   updateHud()
   nextHudUpdate = lastFrame + 100
-  if (document.activeElement instanceof HTMLElement) document.activeElement.blur()
+  canvas.focus({ preventScroll: true })
 }
 
 function togglePause() {
@@ -457,6 +457,10 @@ function frame(now: number) {
     draw()
   } else if (state === 'dying') {
     game.step(elapsed)
+    if (now >= nextHudUpdate || state !== 'dying') {
+      updateHud()
+      nextHudUpdate = now + 100
+    }
     draw()
   }
   if (pendingReactions.length) {
