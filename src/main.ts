@@ -25,6 +25,7 @@ const banner = element('banner')
 const score = element('score')
 const graze = element('graze')
 const lives = element('lives')
+const livesText = element('lives-text')
 const phase = element('phase')
 const time = element('time')
 const charge = element<HTMLProgressElement>('charge')
@@ -75,9 +76,11 @@ const sesame = [
 ]
 
 
+shake.checked = !window.matchMedia('(prefers-reduced-motion: reduce)').matches
 try {
   skin.value = localStorage.getItem(skinKey) === 'classic' ? 'classic' : 'senbei'
-  shake.checked = localStorage.getItem(shakeKey) !== 'off'
+  const savedShake = localStorage.getItem(shakeKey)
+  if (savedShake !== null) shake.checked = savedShake !== 'off'
   const stored = Number(localStorage.getItem(storageKey))
   if (Number.isFinite(stored) && stored > 0) best = Math.floor(stored)
 } catch {
@@ -424,7 +427,7 @@ function updateHud() {
   score.textContent = number(game.score)
   graze.textContent = `${game.grazes} ×${game.multiplier}`
   lives.textContent = '●'.repeat(game.lives) + '○'.repeat(3 - game.lives)
-  lives.setAttribute('aria-label', `残り ${game.lives}`)
+  livesText.textContent = `残り${game.lives}機`
   phase.textContent = `${game.phase.ja} · ${game.phase.en}`
   const seconds = Math.floor(game.time)
   time.textContent = `${Math.floor(seconds / 60)}:${String(seconds % 60).padStart(2, '0')}`
