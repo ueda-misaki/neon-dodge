@@ -18,6 +18,8 @@ const summary = element('summary')
 const action = element<HTMLButtonElement>('action')
 const mute = element<HTMLButtonElement>('mute')
 const pause = element<HTMLButtonElement>('pause')
+const skin = element<HTMLSelectElement>('skin')
+const reaction = element('reaction')
 const shake = element<HTMLInputElement>('shake')
 const banner = element('banner')
 const score = element('score')
@@ -30,6 +32,7 @@ const chargeValue = element('charge-value')
 const sound = new Sound()
 const game = new Game(onGameEvent)
 const storageKey = 'neon-dodge-best'
+const skinKey = 'neon-dodge-skin'
 const shakeKey = 'neon-dodge-shake'
 const shakeDuration = 160
 const movement = new Set(['arrowleft', 'arrowright', 'arrowup', 'arrowdown', 'a', 'd', 'w', 's'])
@@ -45,8 +48,35 @@ let lastFrame = performance.now()
 let best = 0
 let nextHudUpdate = 0
 let shakeUntil = 0
+let reachedTen = false
+
+const lines = {
+  start: ['星煎餅、発進！ 焦がさないでね〜。', '私が焼いたの。ひとっ飛び、いってらっしゃい！'],
+  combo: ['10連続！ ちょっと、私よりうまくない？', 'かすり10連！ そのギリギリ、私も好き〜。'],
+  fever: ['星屑フィーバー！ 私までキラキラしてきた！', '星屑フィーバーだよ〜！ おこげも星にしちゃえ！'],
+  hit: ['あっ、ひと口かじられた！', 'そこはおやつじゃないよ〜！'],
+  over: ['おつかれ！ 私の初焼きもこんな感じだったよ〜。', '焼き上がり！ ふふ、もう一枚いっとく？'],
+  record: ['新記録！ 私、拍手しすぎて手が熱い！', '最高点ぬり替えた！ お祝いに一枚焼くね〜。'],
+}
+const nextLine: Partial<Record<keyof typeof lines, number>> = {}
+const pendingReactions: string[] = []
+
+function takeLine(event: keyof typeof lines) {
+  const index = nextLine[event] ?? 0
+  nextLine[event] = (index + 1) % lines[event].length
+  return lines[event][index]
+}
+
+type GrazeStar = { x: number; y: number; angle: number; speed: number; born: number }
+const grazeStars: GrazeStar[] = []
+const sesame = [
+  [-3, -9, -0.5], [2, -8, 0.4], [-8, -2, 0.8], [8, -2, -0.3],
+  [-7, 6, 0.5], [5, 7, -0.6], [8, 5, 0.9], [-9, 8, -0.2],
+]
+
 
 try {
+  skin.value = localStorage.getItem(skinKey) === 'classic' ? 'classic' : 'senbei'
   shake.checked = localStorage.getItem(shakeKey) !== 'off'
   const stored = Number(localStorage.getItem(storageKey))
   if (Number.isFinite(stored) && stored > 0) best = Math.floor(stored)
@@ -86,7 +116,19 @@ function clearInput() {
 
 function onGameEvent(event: GameEvent) {
   if (event === 'graze' || event === 'hit' || event === 'fever') sound.effect(event)
+  if (event === 'graze') {
+    for (let i = 0; i < 5; i++) {
+      const angle = (i / 5 + game.grazes * 0.13) * Math.PI * 2
+      grazeStars.push({ x: game.x, y: game.y, angle, speed: 42 + i * 8, born: game.time })
+    }
+    if (!reachedTen && game.chain === 10) {
+      reachedTen = true
+      pendingReactions.push(takeLine('combo'))
+    }
+  }
+  if (event === 'fever') pendingReactions.push(takeLine('fever'))
   if (event === 'hit') {
+    pendingReactions.push(takeLine('hit'))
     if (shake.checked) shakeUntil = lastFrame + shakeDuration
     if (game.lives === 0) {
       state = 'dying'
@@ -99,7 +141,8 @@ function onGameEvent(event: GameEvent) {
   if (event === 'over') {
     state = 'over'
     const result = Math.floor(game.score)
-    if (result > best) {
+    const newRecord = result > best
+    if (newRecord) {
       best = result
       try {
         localStorage.setItem(storageKey, String(best))
@@ -107,6 +150,8 @@ function onGameEvent(event: GameEvent) {
         // Keep the record in memory for this page session.
       }
     }
+    pendingReactions.push(takeLine('over'))
+    if (newRecord) pendingReactions.push(takeLine('record'))
     showPanel('終了', 'GAME OVER', `得点 ${number(result)} · 最高 ${number(best)}`, '再挑戦', 'RESTART')
   }
 }
@@ -115,13 +160,15 @@ function play() {
   if (document.hidden) return
   if (state !== 'paused') {
     game.reset()
+    grazeStars.length = 0
+    reachedTen = false
+    reaction.textContent = takeLine('start')
     sound.reset()
     showPhase()
   }
   clearInput()
   state = 'playing'
   shakeUntil = 0
-  panel.classList.remove('title-panel')
   panel.hidden = true
   pause.disabled = false
   buttonLabel(pause, '休止', 'PAUSE')
@@ -141,7 +188,7 @@ function togglePause() {
     clearInput()
     sound.setPlaying(false)
     buttonLabel(pause, '再開', 'RESUME')
-    showPanel('休止中', 'PAUSED', '準備ができたら再開。', '再開', 'RESUME')
+    showPanel('休止中', 'PAUSED', 'お茶でもひと口。準備できたら飛ぼ〜。', '再開', 'RESUME')
     updateHud()
   }
 }
@@ -152,6 +199,15 @@ mute.addEventListener('click', () => {
   sound.setMuted(!sound.muted)
   mute.setAttribute('aria-pressed', String(sound.muted))
   if (!sound.muted) sound.unlock()
+})
+skin.addEventListener('focus', clearInput)
+skin.addEventListener('change', () => {
+  try {
+    localStorage.setItem(skinKey, skin.value)
+  } catch {
+    // Keep the setting for this page session.
+  }
+  draw()
 })
 shake.addEventListener('change', () => {
   if (!shake.checked) shakeUntil = 0
@@ -166,6 +222,7 @@ document.addEventListener('visibilitychange', () => {
 })
 window.addEventListener('blur', clearInput)
 window.addEventListener('keydown', (event) => {
+  if (event.target === skin) return
   const key = event.key.toLowerCase()
   if (key === 'p' && !event.repeat) togglePause()
   if (state === 'playing' && movement.has(key)) {
@@ -232,6 +289,66 @@ function dot(x: number, y: number, radius: number, fill: string) {
   ctx.fill()
 }
 
+function starPath(x: number, y: number, radius: number, rotation = 0) {
+  ctx.beginPath()
+  for (let point = 0; point < 10; point++) {
+    const angle = rotation - Math.PI / 2 + point * Math.PI / 5
+    const length = point % 2 ? radius * 0.55 : radius
+    const px = x + Math.cos(angle) * length
+    const py = y + Math.sin(angle) * length
+    if (point === 0) ctx.moveTo(px, py)
+    else ctx.lineTo(px, py)
+  }
+  ctx.closePath()
+}
+
+function drawSenbei(x: number, y: number) {
+  ctx.save()
+  ctx.translate(x, y)
+  starPath(0, 0, 14)
+  const glaze = ctx.createLinearGradient(-7, -12, 7, 10)
+  glaze.addColorStop(0, '#ffe0a0')
+  glaze.addColorStop(0.45, '#d9a441')
+  glaze.addColorStop(1, '#955329')
+  ctx.fillStyle = glaze
+  ctx.fill()
+  ctx.lineJoin = 'round'
+  ctx.strokeStyle = '#6d3d2c'
+  ctx.lineWidth = 1.5
+  ctx.stroke()
+  ctx.clip()
+  ctx.strokeStyle = '#fff0bf'
+  ctx.lineWidth = 1.2
+  ctx.lineCap = 'round'
+  ctx.beginPath()
+  ctx.moveTo(-9, -3)
+  ctx.lineTo(-5, -3)
+  ctx.lineTo(-2, -8)
+  ctx.stroke()
+  for (const [index, [sx, sy, angle]] of sesame.entries()) {
+    ctx.fillStyle = index % 3 === 0 ? '#fbe8bc' : '#623627'
+    ctx.beginPath()
+    ctx.ellipse(sx, sy, 1, 0.48, angle, 0, Math.PI * 2)
+    ctx.fill()
+  }
+  ctx.restore()
+}
+
+function drawGrazeStars() {
+  const lifetime = 0.38
+  while (grazeStars.length && game.time - grazeStars[0].born >= lifetime) grazeStars.shift()
+  ctx.fillStyle = '#f6cb65'
+  for (const star of grazeStars) {
+    const age = game.time - star.born
+    const opacity = 1 - age / lifetime
+    ctx.globalAlpha = opacity
+    starPath(star.x + Math.cos(star.angle) * star.speed * age,
+      star.y + Math.sin(star.angle) * star.speed * age, 1.5 + opacity * 2, star.angle + age * 6)
+    ctx.fill()
+  }
+  ctx.globalAlpha = 1
+}
+
 function draw() {
   const fever = game.fever > 0
   ctx.fillStyle = fever ? '#1c0a27' : '#080813'
@@ -263,18 +380,27 @@ function draw() {
     dot(bullet.x, bullet.y, bullet.radius, bullet.color)
     dot(bullet.x, bullet.y, bullet.radius * 0.42, '#fff1fb')
   }
+  drawGrazeStars()
   if (game.lives > 0) {
     const color = fever ? '#f89aff' : '#61f6ec'
     ctx.globalAlpha = game.invincible > 0 && Math.floor(game.invincible * 14) % 2 ? 0.4 : 1
+    const classic = skin.value === 'classic'
+    if (classic) {
+      ctx.strokeStyle = color
+      ctx.lineWidth = 1.4
+      ctx.beginPath()
+      ctx.moveTo(game.x, game.y - 13)
+      ctx.lineTo(game.x + 10, game.y + 9)
+      ctx.lineTo(game.x, game.y + 6)
+      ctx.lineTo(game.x - 10, game.y + 9)
+      ctx.closePath()
+      ctx.stroke()
+    } else {
+      drawSenbei(game.x, game.y)
+      ctx.globalAlpha = 1
+      dot(game.x, game.y, CORE + 1.25, '#3a2f2a')
+    }
     ctx.strokeStyle = color
-    ctx.lineWidth = 1.4
-    ctx.beginPath()
-    ctx.moveTo(game.x, game.y - 13)
-    ctx.lineTo(game.x + 10, game.y + 9)
-    ctx.lineTo(game.x, game.y + 6)
-    ctx.lineTo(game.x - 10, game.y + 9)
-    ctx.closePath()
-    ctx.stroke()
     ctx.shadowColor = color
     ctx.shadowBlur = 9
     dot(game.x, game.y, CORE, '#f0fffc')
@@ -332,6 +458,10 @@ function frame(now: number) {
   } else if (state === 'dying') {
     game.step(elapsed)
     draw()
+  }
+  if (pendingReactions.length) {
+    reaction.textContent = pendingReactions.join(' ')
+    pendingReactions.length = 0
   }
   requestAnimationFrame(frame)
 }

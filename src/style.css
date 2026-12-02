@@ -1,13 +1,16 @@
 :root {
-  color-scheme: dark;
-  font-family: system-ui, sans-serif;
-  background: #080812;
-  color: #f5f1ff;
+  color-scheme: light;
+  font-family: "Hiragino Maru Gothic ProN", "Yu Gothic", Meiryo, system-ui, sans-serif;
+  background: #f7f0e1;
+  color: #3a2f2a;
   font-synthesis: none;
-  --cyan: #70f4e8;
-  --pink: #ff78ae;
-  --muted: #ada6c9;
-  --line: #39304c;
+  --paper: #fffaf0;
+  --pink: #d98a9e;
+  --rose: #b03060;
+  --sage: #9caf88;
+  --lavender: #a79bc4;
+  --gold: #d9a441;
+  --muted: #69564e;
   --mono: ui-monospace, monospace;
 }
 * { box-sizing: border-box; }
@@ -15,7 +18,9 @@
 body {
   margin: 0;
   min-height: 100vh;
-  background: radial-gradient(ellipse at 50% 0%, #201333, transparent 58%);
+  background-image: radial-gradient(ellipse at 13px 13px, #d98a9e38 0 2px, transparent 3px),
+    radial-gradient(ellipse at 19px 17px, #9caf883b 0 2px, transparent 3px);
+  background-size: 38px 38px;
 }
 .cabinet {
   width: min(100%, 30rem, max(23rem, calc(72svh - 5rem)));
@@ -29,7 +34,7 @@ body {
 }
 h1 {
   margin: 0;
-  color: var(--cyan);
+  color: var(--rose);
   font-size: 1.5rem;
   line-height: 1;
 }
@@ -39,21 +44,21 @@ small {
   letter-spacing: 0.06em;
   color: var(--muted);
 }
-h1 small { margin-top: 0.3rem; color: var(--cyan); }
+h1 small { margin-top: 0.3rem; color: var(--rose); }
 .controls { display: flex; gap: 0.4rem; }
 button {
   min-height: 2.75rem;
   padding: 0.3rem 0.6rem;
   color: inherit;
-  background: #1a1428;
-  border: 1px solid var(--line);
+  background: var(--paper);
+  border: 1px solid var(--lavender);
   border-radius: 0.3rem;
   font: inherit;
   font-size: 0.875rem;
   cursor: pointer;
 }
-button:hover:not(:disabled), button[aria-pressed="true"] { border-color: var(--cyan); }
-button:focus-visible { outline: 2px solid var(--cyan); outline-offset: 3px; }
+button:hover:not(:disabled), button[aria-pressed="true"] { border-color: var(--rose); }
+button:focus-visible { outline: 2px solid var(--rose); outline-offset: 3px; }
 button:disabled { opacity: 0.55; cursor: default; }
 .hud {
   padding: 0.5rem 0;
@@ -64,17 +69,18 @@ button:disabled { opacity: 0.55; cursor: default; }
 .hud strong {
   display: block;
   font: bold 1.1rem var(--mono);
-  color: var(--cyan);
+  color: var(--rose);
 }
-#lives { color: var(--pink); letter-spacing: 0.12em; }
+#lives { color: var(--rose); letter-spacing: 0.12em; }
 .arena {
   position: relative;
   overflow: hidden;
-  border: 1px solid #534270;
+  border: 2px solid var(--lavender);
+  border-radius: 0.45rem 0.2rem 0.5rem 0.25rem;
   background: #080813;
-  box-shadow: 0 0 1.5rem #7d3fd62a;
+  box-shadow: 0 0.2rem 0 #3a2f2a24;
 }
-.arena.fever { border-color: var(--pink); box-shadow: 0 0 1.75rem #ff78ae65; }
+.arena.fever { border-color: var(--gold); box-shadow: 0 0 0.8rem #d9a44170; }
 canvas {
   display: block;
   width: 100%;
@@ -99,8 +105,9 @@ canvas {
   padding: 0.4rem;
   text-align: center;
   background: linear-gradient(90deg, transparent, #150e29e8, transparent);
-  color: var(--cyan);
+  color: #70f4e8;
 }
+.banner small { color: #d0c4ec; }
 .banner strong { font-size: 1.25rem; }
 .panel {
   position: absolute;
@@ -110,33 +117,37 @@ canvas {
   padding: 1rem;
   background: #080812ac;
 }
-.title-panel {
-  background: linear-gradient(#080812ab, #080812d9), url('/neon-dodge-og.jpg') center / cover;
-}
 .card {
-  max-width: 100%;
-  padding: 1.35rem 1.1rem;
-  background: #100d1bee;
-  border: 1px solid #614a82;
-  box-shadow: 0 0 2rem #8d49eb3c;
+  width: min(100%, 21rem);
+  padding: 0.85rem 1rem 1rem;
+  background: var(--paper);
+  border: 1px dashed var(--lavender);
+  border-radius: 0.9rem 0.55rem 0.85rem 0.45rem;
+  box-shadow: 0 0.25rem 0 #3a2f2a33;
   text-align: center;
+}
+.mascot {
+  display: block;
+  width: clamp(3rem, 22vw, 6rem);
+  height: clamp(3rem, 22vw, 6rem);
+  margin: 0 auto 0.25rem;
+  object-fit: contain;
 }
 .card h2 {
   margin: 0;
-  font-size: clamp(2rem, 10vw, 3.25rem);
-  color: var(--cyan);
-  text-shadow: 0 0 1rem #43ecd17e;
+  font-size: clamp(1.55rem, 8vw, 2.65rem);
+  color: var(--rose);
 }
 .card h2:focus { outline: none; }
-#subtitle { margin: 0; color: var(--pink); font-family: var(--mono); letter-spacing: 0.16em; }
-#summary { margin: 1rem 0; }
+#subtitle { margin: 0; color: var(--muted); font: 0.72rem var(--mono); letter-spacing: 0.12em; }
+#summary { margin: 0.7rem 0; }
 #action {
   min-width: 8rem;
-  background: var(--cyan);
-  color: #071512;
+  background: var(--rose);
+  color: var(--paper);
   font-weight: 750;
 }
-#action small { color: #23423c; }
+#action small { color: var(--paper); }
 .boot-error { z-index: 1; }
 #error-detail { overflow-wrap: anywhere; }
 .fever-row { gap: 0.5rem; margin-top: 0.55rem; font-size: 0.875rem; }
@@ -144,17 +155,47 @@ canvas {
   flex: 1;
   width: 0;
   height: 0.6rem;
-  accent-color: var(--pink);
+  accent-color: var(--rose);
 }
 #charge-value { min-width: 5.2rem; text-align: right; font-family: var(--mono); }
 footer { margin-top: 0.45rem; color: var(--muted); font-size: 0.875rem; }
+.reaction {
+  min-height: 3.2rem;
+  margin: 0 0 0.5rem;
+  padding: 0.4rem 0.6rem;
+  color: #3a2f2a;
+  background: var(--paper);
+  border-inline-start: 0.25rem solid var(--pink);
+  border-radius: 0.2rem 0.45rem 0.4rem 0.25rem;
+}
+.reaction:empty { visibility: hidden; }
+.settings {
+  margin: 0.4rem 0 0;
+  padding: 0.35rem 0.65rem;
+  min-width: 0;
+  background: var(--paper);
+  border: 1px dashed var(--sage);
+  border-radius: 0.3rem 0.5rem 0.3rem 0.5rem;
+}
+.settings legend { color: #3a2f2a; font-weight: 700; }
+.settings select {
+  max-width: 100%;
+  margin-left: 0.25rem;
+  padding: 0.2rem 0.35rem;
+  color: inherit;
+  background: var(--paper);
+  border: 1px solid var(--lavender);
+  border-radius: 0.25rem;
+  font: inherit;
+}
+.settings select:focus-visible { outline: 2px solid var(--rose); outline-offset: 2px; }
 .shake-setting {
   display: flex;
   align-items: center;
   gap: 0.35rem;
   min-height: 1.75rem;
 }
-.shake-setting input { accent-color: var(--cyan); }
+.shake-setting input { accent-color: var(--rose); }
 
 @media (orientation: landscape) and (max-height: 36rem) {
   .cabinet {
@@ -174,6 +215,7 @@ footer { margin-top: 0.45rem; color: var(--muted); font-size: 0.875rem; }
   footer { grid-area: help; }
   .panel { padding: 0.5rem; overflow: auto; }
   .card { padding: 0.65rem; }
+  .mascot { width: 3.5rem; height: 3.5rem; }
   .card h2 { font-size: clamp(1.5rem, 8vh, 2.5rem); }
   #summary { margin: 0.5rem 0; }
 }

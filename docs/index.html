@@ -3,7 +3,7 @@
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
-  <meta name="theme-color" content="#080812">
+  <meta name="theme-color" content="#f7f0e1">
   <meta name="description" content="光弾をかわし、かすめてスコアを伸ばすネオン弾幕ゲーム。">
   <meta property="og:title" content="霓弾 NEON DODGE">
   <meta property="og:description" content="光弾をかわし、かすめてスコアを伸ばすネオン弾幕ゲーム。">
@@ -13,8 +13,8 @@
   <meta name="twitter:card" content="summary_large_image">
   <meta name="twitter:image" content="./neon-dodge-og.jpg">
   <title>霓弾 NEON DODGE</title>
-  <script type="module" crossorigin src="./assets/index-DKPbjlkY.js"></script>
-  <link rel="stylesheet" crossorigin href="./assets/index-BMv9qeDc.css">
+  <script type="module" crossorigin src="./assets/index-CG-gO-7i.js"></script>
+  <link rel="stylesheet" crossorigin href="./assets/index-DsJZbSMp.css">
 </head>
 <body>
   <main class="cabinet">
@@ -26,38 +26,48 @@
       </div>
     </header>
     <section class="hud" aria-label="プレイ状況">
-      <div>得点 <small lang="en">SCORE</small><strong id="score">000000</strong></div>
-      <div>かすり <small lang="en">GRAZE</small><strong id="graze">0 ×1</strong></div>
-      <div>残機 <small lang="en">LIVES</small><strong id="lives">●●●</strong></div>
+      <div>得点<strong id="score">000000</strong></div>
+      <div>かすり<strong id="graze">0 ×1</strong></div>
+      <div>残機<strong id="lives">●●●</strong></div>
     </section>
     <div id="arena" class="arena">
       <canvas id="field" width="360" height="500" aria-label="弾幕フィールド"></canvas>
       <div class="stage-status"><span id="phase">光雨 · RAIN</span><span id="time">0:00</span></div>
       <div id="banner" class="banner" hidden><strong></strong><small lang="en"></small></div>
-      <section id="panel" class="panel title-panel" aria-labelledby="panel-title">
+      <section id="panel" class="panel" aria-labelledby="panel-title">
         <div class="card">
+          <img class="mascot" src="./star-senbei.webp" alt="" width="96" height="96">
           <h2 id="panel-title" tabindex="-1">霓弾</h2>
           <p id="subtitle" lang="en">NEON DODGE</p>
-          <p id="summary">光弾をかすめて、得点を伸ばせ。</p>
+          <p id="summary">光弾すれすれ、いける？ 私は見てるよ〜！</p>
           <button id="action" type="button" disabled>開始 <small lang="en">START</small></button>
         </div>
       </section>
       <section id="boot-error" class="panel boot-error" role="alert" hidden>
-        <div class="card"><h2>起動エラー</h2><p lang="en">STARTUP ERROR</p><p id="error-detail"></p></div>
+        <div class="card"><h2>起動エラー</h2><p>星煎餅がつっかえたみたい。</p><p id="error-detail"></p></div>
       </section>
-      <noscript><div class="panel"><div class="card">JavaScript を有効にしてください。<small lang="en">Enable JavaScript to play.</small></div></div></noscript>
+      <noscript><div class="panel"><div class="card">JavaScript をオンにしたら、星煎餅が飛ぶよ〜。</div></div></noscript>
     </div>
     <div class="fever-row">
-      <label for="charge">覚醒 <small lang="en">FEVER</small></label>
+      <label for="charge">星屑フィーバー</label>
       <progress id="charge" max="12" value="0"></progress>
       <span id="charge-value">0 / 12</span>
     </div>
     <footer>
-      ドラッグ・矢印・WASD で移動 <small lang="en">DRAG / ARROWS / WASD · P TO PAUSE</small>
-      <label class="shake-setting">
-        <input id="shake" type="checkbox" checked>
-        画面揺れ <small lang="en">SCREEN SHAKE</small>
-      </label>
+      <p id="reaction" class="reaction" role="status"></p>
+      ドラッグ・矢印・WASD で移動 · P で休止
+      <fieldset class="settings">
+        <legend>設定</legend>
+        <label for="skin">自機</label>
+        <select id="skin">
+          <option value="senbei">星煎餅</option>
+          <option value="classic">クラシック（三角）</option>
+        </select>
+        <label class="shake-setting">
+          <input id="shake" type="checkbox" checked>
+          画面揺れ
+        </label>
+      </fieldset>
     </footer>
   </main>
   <script>
